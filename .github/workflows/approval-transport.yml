@@ -1,0 +1,25 @@
+name: Synthetic approval transport
+on:
+  push:
+    branches: [probe/approval-emitter]
+permissions:
+  pull-requests: write
+jobs:
+  publish-synthetic-review:
+    runs-on: ubuntu-latest
+    if: github.repository == 'NestDevLab/review-app-canary'
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: NestDevLab/review-app-canary
+      FIXTURE_HEAD: a1761687b068c81d94ea6623c11cb9dbd5e923b6
+    steps:
+      - name: Review the synthetic commit
+        shell: bash
+        run: |
+          pr="$(gh api "repos/$GH_REPO/pulls/1")"
+          jq -e --arg head "$FIXTURE_HEAD" '.state == "open" and .head.sha == $head and .head.ref == "probe/app-approval" and .base.ref == "main" and .changed_files == 1' <<< "$pr" >/dev/null
+          gh api "repos/$GH_REPO/pulls/1/files" | jq -e 'length == 1 and .[0].filename == "fixture.txt" and .[0].status == "added" and .[0].patch == "@@ -0,0 +1 @@\n+Synthetic approval fixture revision 1."' >/dev/null
+          gh api --method POST "repos/$GH_REPO/pulls/1/reviews" \
+            -f event=APPROVE -f commit_id="$FIXTURE_HEAD" \
+            -f body='Synthetic GitHub Actions approval for a transport-only experiment.' \
+            --jq '{id,state,commit_id,actor:.user.login}'
