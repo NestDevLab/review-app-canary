@@ -1,0 +1,13 @@
+name: Synthetic fixture
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    name: verify synthetic fixture
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm pull request event
+        run: test "$GITHUB_EVENT_NAME" = pull_request
